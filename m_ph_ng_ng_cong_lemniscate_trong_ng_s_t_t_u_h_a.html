@@ -1,0 +1,1403 @@
+<!DOCTYPE html>
+<html lang="vi" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Lemniscate trong Đường Sắt — Mô Phỏng Chuyển Tiếp Tàu Hỏa</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['JetBrains Mono', 'Fira Code', 'monospace'],
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <!-- KaTeX -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css" crossorigin="anonymous">
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js" crossorigin="anonymous"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js" crossorigin="anonymous"></script>
+
+  <style>
+    body {
+      background-color: #090d16;
+      color: #e2e8f0;
+      font-family: 'Inter', sans-serif;
+      overflow-x: hidden;
+    }
+
+    .glass-panel {
+      background: rgba(15, 23, 42, 0.82);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(148, 163, 184, 0.16);
+    }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: rgba(51, 65, 85, 0.8);
+      height: 6px;
+      border-radius: 9999px;
+      outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #38bdf8;
+      cursor: pointer;
+      border: 2px solid #090d16;
+      box-shadow: 0 0 10px rgba(56, 189, 248, 0.6);
+    }
+
+    canvas {
+      display: block;
+      touch-action: none;
+    }
+
+    @keyframes alertPulse {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.04); opacity: 0.85; }
+    }
+    .alert-pulse {
+      animation: alertPulse 0.45s ease-in-out infinite;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-[#090d16] text-slate-200">
+
+  <!-- HEADER & MODE SWITCHER -->
+  <header class="glass-panel sticky top-0 z-30 px-4 py-3 border-b border-slate-800/80">
+    <div class="max-w-[1600px] mx-auto flex flex-col lg:flex-row items-start lg:items-center justify-between gap-3">
+      <!-- Title -->
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-cyan-500/20 to-amber-500/20 border border-cyan-400/40 flex items-center justify-center shrink-0">
+          <svg class="w-6 h-6 text-cyan-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 18h16M6 14h12a2 2 0 002-2V7a3 3 0 00-3-3H7a3 3 0 00-3 3v5a2 2 0 002 2zm2 0v4m8-4v4M9 9h.01M15 9h.01" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-white">
+            Đường Cong Lemniscate Trong Đường Sắt Tàu Hỏa
+          </h1>
+          <p class="text-xs text-slate-400">
+            Quan sát bánh tàu vẽ nên đường cong chuyển tiếp <span class="text-cyan-300 font-medium">Lemniscate of Bernoulli</span> để vào cua êm ái không bị văng
+          </p>
+        </div>
+      </div>
+
+      <!-- Prominent 2-Mode Comparison Switcher -->
+      <div class="flex flex-wrap items-center gap-2 w-full lg:w-auto">
+        <button id="btn-mode-lemniscate"
+          class="flex-1 lg:flex-none px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold border transition-all cursor-pointer flex items-center justify-center gap-2 bg-emerald-500/20 text-emerald-300 border-emerald-400/60 shadow-lg shadow-emerald-500/15">
+          <span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
+          Chế độ B: CÓ Lemniscate (Êm ái)
+        </button>
+        <button id="btn-mode-sharp"
+          class="flex-1 lg:flex-none px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold border transition-all cursor-pointer flex items-center justify-center gap-2 bg-slate-900/80 text-slate-400 border-slate-700 hover:text-rose-300 hover:border-rose-500/50">
+          <span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span>
+          Chế độ A: KHÔNG Lemniscate (Giật mạnh!)
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- MAIN CONTENT GRID -->
+  <main class="flex-1 max-w-[1600px] w-full mx-auto p-3 sm:p-4 space-y-4">
+
+    <!-- TOP ROW: MAIN TRACK CANVAS + RIGHT SIDE (CABIN WATER GLASS & TELEMETRY) -->
+    <div class="grid grid-cols-1 xl:grid-cols-12 gap-4">
+
+      <!-- LEFT: TOP-DOWN RAILWAY CANVAS (8 cols on xl) -->
+      <section class="xl:col-span-8 glass-panel rounded-2xl overflow-hidden flex flex-col relative min-h-[420px] sm:min-h-[520px]">
+        <!-- Top Canvas Overlay Bar -->
+        <div class="px-4 py-2.5 border-b border-slate-800/80 flex flex-wrap items-center justify-between gap-2 bg-slate-900/50">
+          <div class="flex items-center gap-3 text-xs font-medium">
+            <span class="text-slate-300 font-bold">Góc nhìn từ trên xuống (Top-Down)</span>
+            <span class="hidden sm:inline-flex items-center gap-1.5 text-slate-400">
+              <span class="w-2.5 h-1 rounded bg-slate-400"></span> Đoạn thẳng
+            </span>
+            <span id="legend-lemniscate" class="inline-flex items-center gap-1.5 text-amber-300">
+              <span class="w-2.5 h-1 rounded bg-amber-400"></span> Chuyển tiếp Lemniscate
+            </span>
+            <span class="inline-flex items-center gap-1.5 text-emerald-300">
+              <span class="w-2.5 h-1 rounded bg-emerald-400"></span> Cung tròn ($R$)
+            </span>
+          </div>
+          <div id="status-pill" class="px-2.5 py-1 rounded-full text-[11px] font-mono font-bold bg-slate-800 text-cyan-300 border border-slate-700">
+            Đang chạy trên: Đoạn thẳng
+          </div>
+        </div>
+
+        <!-- Canvas Container -->
+        <div class="relative flex-1 bg-[#070b14]">
+          <canvas id="track-canvas" class="w-full h-full"></canvas>
+
+          <!-- JERK ALERT BANNER (Shown on sudden jump in Mode A) -->
+          <div id="jerk-alert" class="hidden absolute top-4 left-1/2 -translate-x-1/2 z-20 px-4 py-2 rounded-xl bg-rose-600/95 border-2 border-rose-300 text-white font-extrabold text-xs sm:text-sm shadow-2xl shadow-rose-600/50 alert-pulse pointer-events-none whitespace-nowrap">
+            ⚠️ GIẬT CỰC MẠNH! (Infinite Jerk — Độ cong nhảy vọt 0 → 1/R)
+          </div>
+
+          <!-- Live Floating Readout -->
+          <div class="absolute bottom-3 left-3 z-10 glass-panel rounded-xl px-3 py-2 text-[11px] font-mono space-y-0.5 pointer-events-none">
+            <div class="text-slate-400">Độ cong hiện tại: <span id="hud-kappa" class="text-cyan-300 font-bold">0.0000 m⁻¹</span></div>
+            <div class="text-slate-400">Bán kính cong $R$: <span id="hud-radius" class="text-emerald-300 font-bold">∞</span></div>
+            <div class="text-slate-400">Gia tốc ly tâm $a_n$: <span id="hud-an" class="text-rose-300 font-bold">0.00 m/s²</span></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- RIGHT: CABIN WATER GLASS + LIVE GRAPH (4 cols on xl) -->
+      <section class="xl:col-span-4 flex flex-col gap-4">
+
+        <!-- 1. CROSS-SECTION CABIN & WATER GLASS EXPERIMENT -->
+        <div class="glass-panel rounded-2xl overflow-hidden flex flex-col">
+          <div class="px-4 py-2.5 border-b border-slate-800/80 flex items-center justify-between bg-slate-900/50">
+            <div>
+              <h2 class="text-xs sm:text-sm font-bold text-white">Thí nghiệm "Cốc Nước" trong Toa Tàu</h2>
+              <p class="text-[11px] text-slate-400">Mặt cắt ngang toa tàu &amp; độ nghiêng ray ngoài (Cant)</p>
+            </div>
+            <span id="cabin-status" class="px-2 py-0.5 rounded-lg text-[11px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
+              Ổn định
+            </span>
+          </div>
+          <div class="relative h-56 sm:h-60 bg-[#0b1120]">
+            <canvas id="cabin-canvas" class="w-full h-full"></canvas>
+          </div>
+        </div>
+
+        <!-- 2. LIVE TELEMETRY GRAPH -->
+        <div class="glass-panel rounded-2xl overflow-hidden flex flex-col flex-1 min-h-[220px]">
+          <div class="px-4 py-2.5 border-b border-slate-800/80 flex items-center justify-between bg-slate-900/50">
+            <h2 class="text-xs sm:text-sm font-bold text-white">Biểu đồ Thời gian Thực</h2>
+            <div class="flex items-center gap-3 text-[11px] font-mono">
+              <span class="flex items-center gap-1 text-cyan-300"><span class="w-2.5 h-0.5 bg-cyan-400"></span> Lực ly tâm $a_n$</span>
+              <span class="flex items-center gap-1 text-rose-400"><span class="w-2.5 h-0.5 bg-rose-500"></span> Độ giật (Jerk)</span>
+            </div>
+          </div>
+          <div class="relative flex-1 bg-[#070b14] min-h-[175px]">
+            <canvas id="graph-canvas" class="w-full h-full"></canvas>
+          </div>
+        </div>
+
+      </section>
+    </div>
+
+    <!-- MIDDLE ROW: CONTROLS BAR -->
+    <section class="glass-panel rounded-2xl p-4">
+      <div class="grid grid-cols-1 md:grid-cols-12 gap-4 items-center">
+
+        <!-- Playback Buttons -->
+        <div class="md:col-span-4 flex flex-wrap items-center gap-2">
+          <button id="btn-play" class="px-4 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-xs sm:text-sm transition cursor-pointer flex items-center gap-1.5 shadow-lg shadow-cyan-500/20">
+            <span id="play-icon">⏸</span>
+            <span id="play-text">Tạm dừng</span>
+          </button>
+          <button id="btn-reset" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-xs sm:text-sm border border-slate-700 transition cursor-pointer">
+            ↺ Chạy lại &amp; Xóa vệt
+          </button>
+          <div class="flex items-center bg-slate-900 rounded-xl border border-slate-700 p-0.5 text-xs font-mono">
+            <button data-speed="0.3" class="speed-btn px-2 py-1.5 rounded-lg text-slate-400 hover:text-white cursor-pointer">0.3x</button>
+            <button data-speed="1.0" class="speed-btn px-2 py-1.5 rounded-lg bg-cyan-500/25 text-cyan-300 font-bold cursor-pointer">1x</button>
+            <button data-speed="1.5" class="speed-btn px-2 py-1.5 rounded-lg text-slate-400 hover:text-white cursor-pointer">1.5x</button>
+          </div>
+        </div>
+
+        <!-- Sliders -->
+        <div class="md:col-span-4 grid grid-cols-2 gap-4">
+          <div class="space-y-1">
+            <div class="flex justify-between text-xs">
+              <span class="text-slate-300">Tốc độ tàu $v$</span>
+              <span class="font-mono font-bold text-cyan-300"><span id="val-speed">120</span> km/h</span>
+            </div>
+            <input id="slider-speed" type="range" min="50" max="220" step="5" value="120" class="w-full" />
+          </div>
+          <div class="space-y-1">
+            <div class="flex justify-between text-xs">
+              <span class="text-slate-300">Bán kính cua $R$</span>
+              <span class="font-mono font-bold text-emerald-300"><span id="val-radius">60</span> m</span>
+            </div>
+            <input id="slider-radius" type="range" min="35" max="90" step="1" value="60" class="w-full" />
+          </div>
+        </div>
+
+        <!-- Visual Checkboxes -->
+        <div class="md:col-span-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-slate-300">
+          <label class="flex items-center gap-2 cursor-pointer select-none">
+            <input id="chk-figure8" type="checkbox" checked class="w-4 h-4 accent-violet-400 rounded cursor-pointer" />
+            <span>Hiện toàn bộ hình số 8 Lemniscate</span>
+          </label>
+          <label class="flex items-center gap-2 cursor-pointer select-none">
+            <input id="chk-vector" type="checkbox" checked class="w-4 h-4 accent-rose-400 rounded cursor-pointer" />
+            <span>Vector lực ly tâm</span>
+          </label>
+          <label class="flex items-center gap-2 cursor-pointer select-none">
+            <input id="chk-osculating" type="checkbox" class="w-4 h-4 accent-cyan-400 rounded cursor-pointer" />
+            <span>Vòng tròn mật tiếp</span>
+          </label>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- BOTTOM ROW: 3 BEGINNER-FRIENDLY EXPLANATION CARDS -->
+    <section class="grid grid-cols-1 md:grid-cols-3 gap-4 pb-4">
+      <div class="glass-panel rounded-2xl p-4 space-y-1.5 border-t-2 border-t-rose-500/70">
+        <h3 class="text-sm font-bold text-rose-300">1. Tại sao không nối thẳng vào cung tròn?</h3>
+        <p class="text-xs text-slate-300 leading-relaxed">
+          Trên đường thẳng, lực đẩy ngang bằng <strong>0</strong>. Vừa bước sang cung tròn bán kính $R$, lực ly tâm $a_n = v^2/R$ lập tức bùng phát trong 0 giây! Sự thay đổi đột ngột này gọi là <strong>Độ giật (Jerk) vô hạn</strong> — làm hành khách bị hất văng, cốc nước đổ tràn và bánh tàu dễ trật ray.
+        </p>
+      </div>
+
+      <div class="glass-panel rounded-2xl p-4 space-y-1.5 border-t-2 border-t-amber-400/80">
+        <h3 class="text-sm font-bold text-amber-300">2. Phép màu của Lemniscate of Bernoulli</h3>
+        <p class="text-xs text-slate-300 leading-relaxed">
+          Kỹ sư cắt một mảnh của cánh hình số 8 Lemniscate (xoay $45^\circ$: $r^2 = a^2\sin 2\alpha$) để chèn vào giữa. Nhờ tính chất hình học tuyệt đẹp $\kappa(r) = \frac{3r}{a^2}$, độ cong <strong>tăng đều từ 0 lên $1/R$</strong>, giúp lực ly tâm tăng êm ái như lên dốc thoai thoải.
+        </p>
+      </div>
+
+      <div class="glass-panel rounded-2xl p-4 space-y-1.5 border-t-2 border-t-emerald-400/80">
+        <h3 class="text-sm font-bold text-emerald-300">3. Nghiêng ray ngoài (Cant) đồng bộ</h3>
+        <p class="text-xs text-slate-300 leading-relaxed">
+          Nhờ có đoạn đệm Lemniscate, đường ray ngoài có đủ thời gian nâng cao dần lên để toa tàu nghiêng nhẹ vào tâm cua. Kết quả: trọng lực và lực ly tâm triệt tiêu nhau hoàn hảo, <strong>mặt nước trong cốc vẫn phẳng lặng</strong> ngay cả khi tàu chạy 120+ km/h!
+        </p>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- MAIN SIMULATION SCRIPT -->
+  <script>
+    (function () {
+      'use strict';
+
+      // =========================================================================
+      // 1. STATE & PARAMETERS
+      // =========================================================================
+      const state = {
+        mode: 'lemniscate', // 'lemniscate' | 'sharp'
+        playing: true,
+        timeScale: 1.0,
+        speedKmh: 120,      // Train speed in km/h
+        radiusR: 60,        // Circular arc radius R in meters
+        alphaMax: 0.36,     // Max polar angle on Lemniscate (rad) -> psi_max = 3*alphaMax = 1.08 rad (~62 deg)
+        straightLen: 65,    // Length of straight approach in meters
+        arcSweepDeg: 75,    // Circular arc sweep angle in degrees
+
+        showFigure8: true,
+        showVector: true,
+        showOsculating: false,
+
+        // Train position (arc-length s of front bogie of locomotive)
+        s: 18,
+        track: [],          // High-res sampled track points
+        trackTotalLen: 0,
+        lemniscateA: 100,   // Parameter 'a' of Lemniscate
+        lemniscateStartS: 0,
+        lemniscateEndS: 0,
+        lemniscateEndPt: null,
+
+        // Wheel trace history (for glowing trail)
+        tracedPoints: [],
+
+        // Cabin water physics (damped harmonic oscillator)
+        waterAngle: 0,
+        waterVel: 0,
+        prevAn: 0,
+        currentJerk: 0,
+        cabinShake: 0,
+        droplets: [],
+        sparks: [],
+        jerkAlertTimer: 0,
+
+        // Telemetry graph history
+        history: []
+      };
+
+      // =========================================================================
+      // 2. DOM REFERENCES
+      // =========================================================================
+      const trackCanvas = document.getElementById('track-canvas');
+      const trackCtx = trackCanvas.getContext('2d');
+      const cabinCanvas = document.getElementById('cabin-canvas');
+      const cabinCtx = cabinCanvas.getContext('2d');
+      const graphCanvas = document.getElementById('graph-canvas');
+      const graphCtx = graphCanvas.getContext('2d');
+
+      const btnModeLem = document.getElementById('btn-mode-lemniscate');
+      const btnModeSharp = document.getElementById('btn-mode-sharp');
+      const btnPlay = document.getElementById('btn-play');
+      const playIcon = document.getElementById('play-icon');
+      const playText = document.getElementById('play-text');
+      const btnReset = document.getElementById('btn-reset');
+      const sliderSpeed = document.getElementById('slider-speed');
+      const sliderRadius = document.getElementById('slider-radius');
+      const chkFigure8 = document.getElementById('chk-figure8');
+      const chkVector = document.getElementById('chk-vector');
+      const chkOsculating = document.getElementById('chk-osculating');
+      const jerkAlertEl = document.getElementById('jerk-alert');
+      const statusPill = document.getElementById('status-pill');
+      const cabinStatus = document.getElementById('cabin-status');
+      const legendLemniscate = document.getElementById('legend-lemniscate');
+
+      // =========================================================================
+      // 3. EXACT TRACK GEOMETRY GENERATOR (C^2 CONTINUOUS LEMNISCATE)
+      // =========================================================================
+      function buildTrack() {
+        const R = state.radiusR;
+        const alphaMax = state.alphaMax;
+        const straightLen = state.straightLen;
+        const pts = [];
+
+        // Compute Lemniscate parameter 'a' so curvature at alphaMax equals 1/R:
+        // r(alpha) = a * sqrt(sin(2*alpha)), kappa(r) = 3r / a^2 = 3*sqrt(sin(2*alpha)) / a = 1/R
+        const a = R * 3 * Math.sqrt(Math.sin(2 * alphaMax));
+        state.lemniscateA = a;
+
+        // 1. STRAIGHT SEGMENT: x from -straightLen to 0, y = 0
+        const nStraight = 130;
+        for (let i = 0; i <= nStraight; i++) {
+          const frac = i / nStraight;
+          const x = -straightLen + frac * straightLen;
+          pts.push({
+            x, y: 0,
+            s: frac * straightLen,
+            psi: 0,
+            kappa: 0,
+            r: 0,
+            seg: 'straight'
+          });
+        }
+        state.lemniscateStartS = straightLen;
+
+        if (state.mode === 'lemniscate') {
+          // 2. LEMNISCATE TRANSITION SEGMENT: r(alpha) = a * sqrt(sin(2*alpha))
+          // Exact tangent angle: psi(alpha) = 3 * alpha
+          // Exact curvature: kappa(alpha) = 3 * r / a^2
+          const nLem = 220;
+          let cumS = straightLen;
+          let prevX = 0, prevY = 0;
+
+          for (let i = 1; i <= nLem; i++) {
+            // Use quadratic spacing near alpha=0 because dr/dalpha ~ 1/sqrt(alpha)
+            const u = i / nLem;
+            const alpha = alphaMax * u * u;
+            const r = a * Math.sqrt(Math.sin(2 * alpha));
+            const x = r * Math.cos(alpha);
+            const y = r * Math.sin(alpha);
+            const ds = Math.hypot(x - prevX, y - prevY);
+            cumS += ds;
+            prevX = x;
+            prevY = y;
+
+            pts.push({
+              x, y,
+              s: cumS,
+              psi: 3 * alpha,
+              kappa: (3 * r) / (a * a),
+              r,
+              seg: 'lemniscate'
+            });
+          }
+
+          const endLem = pts[pts.length - 1];
+          state.lemniscateEndS = endLem.s;
+          state.lemniscateEndPt = { ...endLem };
+
+          // 3. CIRCULAR ARC SEGMENT (C^2 continuous!)
+          // Center is along inward normal (-sin(psi), cos(psi)) at distance R
+          const psiEnd = endLem.psi;
+          const cx = endLem.x - R * Math.sin(psiEnd);
+          const cy = endLem.y + R * Math.cos(psiEnd);
+          const phiStart = psiEnd - Math.PI / 2;
+          const sweepRad = (state.arcSweepDeg * Math.PI) / 180;
+          const nArc = 160;
+
+          for (let i = 1; i <= nArc; i++) {
+            const frac = i / nArc;
+            const phi = phiStart + frac * sweepRad;
+            const x = cx + R * Math.cos(phi);
+            const y = cy + R * Math.sin(phi);
+            const psi = phi + Math.PI / 2;
+            const ds = (sweepRad * R) / nArc;
+            cumS += ds;
+
+            pts.push({
+              x, y,
+              s: cumS,
+              psi,
+              kappa: 1 / R,
+              r: 0,
+              seg: 'circle'
+            });
+          }
+          state.trackTotalLen = cumS;
+
+        } else {
+          // MODE A: SHARP TRANSITION (Straight directly into Circle of same radius R)
+          state.lemniscateEndS = straightLen;
+          state.lemniscateEndPt = null;
+
+          const cx = 0;
+          const cy = R;
+          const phiStart = -Math.PI / 2;
+          const sweepRad = ((state.arcSweepDeg + 38) * Math.PI) / 180;
+          const nArc = 220;
+          let cumS = straightLen;
+
+          for (let i = 1; i <= nArc; i++) {
+            const frac = i / nArc;
+            const phi = phiStart + frac * sweepRad;
+            const x = cx + R * Math.cos(phi);
+            const y = cy + R * Math.sin(phi);
+            const psi = phi + Math.PI / 2;
+            const ds = (sweepRad * R) / nArc;
+            cumS += ds;
+
+            pts.push({
+              x, y,
+              s: cumS,
+              psi,
+              kappa: 1 / R,
+              r: 0,
+              seg: 'circle'
+            });
+          }
+          state.trackTotalLen = cumS;
+        }
+
+        state.track = pts;
+      }
+
+      // Binary search + linear interpolation along arc-length s
+      function sampleTrackAtS(sQuery) {
+        const pts = state.track;
+        if (pts.length === 0) return { x: 0, y: 0, psi: 0, kappa: 0, r: 0, seg: 'straight' };
+        if (sQuery <= pts[0].s) return pts[0];
+        if (sQuery >= pts[pts.length - 1].s) return pts[pts.length - 1];
+
+        let lo = 0, hi = pts.length - 1;
+        while (lo + 1 < hi) {
+          const mid = (lo + hi) >> 1;
+          if (pts[mid].s <= sQuery) lo = mid;
+          else hi = mid;
+        }
+        const p0 = pts[lo], p1 = pts[hi];
+        const t = (sQuery - p0.s) / Math.max(1e-9, p1.s - p0.s);
+        return {
+          x: p0.x + (p1.x - p0.x) * t,
+          y: p0.y + (p1.y - p0.y) * t,
+          s: sQuery,
+          psi: p0.psi + (p1.psi - p0.psi) * t,
+          kappa: p0.kappa + (p1.kappa - p0.kappa) * t,
+          r: p0.r + (p1.r - p0.r) * t,
+          seg: p1.seg
+        };
+      }
+
+      function resetSimulation() {
+        state.s = 26; // Start so full 3-car train is visible on straight track
+        state.tracedPoints = [];
+        state.history = [];
+        state.waterAngle = 0;
+        state.waterVel = 0;
+        state.prevAn = 0;
+        state.currentJerk = 0;
+        state.cabinShake = 0;
+        state.droplets = [];
+        state.sparks = [];
+        state.jerkAlertTimer = 0;
+        jerkAlertEl.classList.add('hidden');
+      }
+
+      // =========================================================================
+      // 4. RESPONSIVE CANVAS SIZING & WORLD-TO-SCREEN TRANSFORM
+      // =========================================================================
+      let viewTransform = { scale: 3, originX: 200, originY: 300 };
+
+      function resizeAllCanvases() {
+        const dpr = window.devicePixelRatio || 1;
+        [trackCanvas, cabinCanvas, graphCanvas].forEach(c => {
+          const rect = c.getBoundingClientRect();
+          if (rect.width > 0 && rect.height > 0) {
+            c.width = Math.round(rect.width * dpr);
+            c.height = Math.round(rect.height * dpr);
+            c.getContext('2d').setTransform(dpr, 0, 0, dpr, 0, 0);
+          }
+        });
+        computeAutoCamera();
+      }
+
+      function computeAutoCamera() {
+        const w = trackCanvas.clientWidth;
+        const h = trackCanvas.clientHeight;
+        if (w === 0 || h === 0 || state.track.length === 0) return;
+
+        let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+        for (const p of state.track) {
+          if (p.x < minX) minX = p.x;
+          if (p.x > maxX) maxX = p.x;
+          if (p.y < minY) minY = p.y;
+          if (p.y > maxY) maxY = p.y;
+        }
+        // Give extra room to see the Lemniscate figure-8 wing nicely
+        minY = Math.min(minY, -22);
+        maxX = Math.max(maxX, state.lemniscateA * 0.78);
+
+        const spanX = Math.max(40, maxX - minX);
+        const spanY = Math.max(40, maxY - minY);
+        const pad = 42;
+        const scale = Math.min((w - pad * 2) / spanX, (h - pad * 2) / spanY);
+
+        const midX = (minX + maxX) / 2;
+        const midY = (minY + maxY) / 2;
+
+        viewTransform = {
+          scale,
+          originX: w / 2 - midX * scale,
+          originY: h / 2 + midY * scale
+        };
+      }
+
+      function w2s(wx, wy) {
+        return {
+          x: viewTransform.originX + wx * viewTransform.scale,
+          y: viewTransform.originY - wy * viewTransform.scale
+        };
+      }
+
+      // =========================================================================
+      // 5. DRAWING: TOP-DOWN RAILWAY & TRAIN
+      // =========================================================================
+      function drawTopDown() {
+        const w = trackCanvas.clientWidth;
+        const h = trackCanvas.clientHeight;
+        const ctx = trackCtx;
+        ctx.clearRect(0, 0, w, h);
+
+        // Apply subtle screen shake on severe jerk
+        ctx.save();
+        if (state.cabinShake > 0.1) {
+          const sx = (Math.random() - 0.5) * state.cabinShake * 9;
+          const sy = (Math.random() - 0.5) * state.cabinShake * 9;
+          ctx.translate(sx, sy);
+        }
+
+        // Subtle engineering grid
+        drawBackgroundGrid(ctx, w, h);
+
+        // Optional: Full Figure-8 Lemniscate Ghost Overlay
+        if (state.showFigure8 && state.mode === 'lemniscate') {
+          drawFullLemniscateOverlay(ctx);
+        }
+
+        // Optional: Osculating Circle at front bogie
+        const frontPt = sampleTrackAtS(state.s);
+        if (state.showOsculating && frontPt.kappa > 0.0015) {
+          drawOsculatingCircle(ctx, frontPt);
+        }
+
+        // Draw Railway Ties (Sleepers) & Dual Steel Rails
+        drawRailwayTrack(ctx);
+
+        // Draw Glowing Wheel Trace (Painted by train wheels!)
+        drawWheelTrace(ctx);
+
+        // Draw Key Transition Markers
+        drawMarkers(ctx);
+
+        // Draw 3-Car Train (Locomotive + 2 Passenger Coaches)
+        drawTrain(ctx, state.s);
+
+        // Draw Centrifugal Force Vector on Locomotive
+        if (state.showVector && frontPt.kappa > 0.0005) {
+          drawCentrifugalVector(ctx, frontPt);
+        }
+
+        // Draw Sparks (Mode A sudden jump)
+        drawSparks(ctx);
+
+        ctx.restore();
+      }
+
+      function drawBackgroundGrid(ctx, w, h) {
+        const stepWorld = 20;
+        const stepPx = stepWorld * viewTransform.scale;
+        if (stepPx < 15) return;
+
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.06)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        const startX = viewTransform.originX % stepPx;
+        for (let x = startX; x < w; x += stepPx) {
+          ctx.moveTo(x, 0); ctx.lineTo(x, h);
+        }
+        const startY = viewTransform.originY % stepPx;
+        for (let y = startY; y < h; y += stepPx) {
+          ctx.moveTo(0, y); ctx.lineTo(w, y);
+        }
+        ctx.stroke();
+
+        // Subtle origin axes
+        const o = w2s(0, 0);
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.14)';
+        ctx.beginPath();
+        ctx.moveTo(0, o.y); ctx.lineTo(w, o.y);
+        ctx.moveTo(o.x, 0); ctx.lineTo(o.x, h);
+        ctx.stroke();
+      }
+
+      function drawFullLemniscateOverlay(ctx) {
+        const a = state.lemniscateA;
+        ctx.save();
+        ctx.strokeStyle = 'rgba(167, 139, 250, 0.28)';
+        ctx.lineWidth = 2;
+        ctx.setLineDash([7, 6]);
+
+        // Two lobes: alpha in [0, pi/2] and [pi, 3pi/2]
+        [0, Math.PI].forEach(offset => {
+          ctx.beginPath();
+          const N = 160;
+          for (let i = 0; i <= N; i++) {
+            const alpha = offset + (i / N) * (Math.PI / 2);
+            const r = a * Math.sqrt(Math.max(0, Math.sin(2 * alpha)));
+            const sp = w2s(r * Math.cos(alpha), r * Math.sin(alpha));
+            if (i === 0) ctx.moveTo(sp.x, sp.y);
+            else ctx.lineTo(sp.x, sp.y);
+          }
+          ctx.stroke();
+        });
+
+        // Label on upper lobe
+        const labelPt = w2s(a * 0.72, a * 0.72);
+        ctx.setLineDash([]);
+        ctx.fillStyle = 'rgba(196, 181, 253, 0.65)';
+        ctx.font = '600 11px "Inter", sans-serif';
+        ctx.fillText('Hình số 8 Lemniscate đầy đủ (r² = a² sin 2α)', labelPt.x - 90, labelPt.y - 10);
+        ctx.restore();
+      }
+
+      function drawOsculatingCircle(ctx, pt) {
+        const R = 1 / pt.kappa;
+        const cx = pt.x - R * Math.sin(pt.psi);
+        const cy = pt.y + R * Math.cos(pt.psi);
+        const sc = w2s(cx, cy);
+        const sp = w2s(pt.x, pt.y);
+        const rPx = R * viewTransform.scale;
+
+        if (rPx > 4000) return;
+
+        ctx.save();
+        ctx.strokeStyle = 'rgba(34, 211, 238, 0.45)';
+        ctx.fillStyle = 'rgba(34, 211, 238, 0.05)';
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([5, 5]);
+        ctx.beginPath();
+        ctx.arc(sc.x, sc.y, rPx, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Radius line
+        ctx.setLineDash([]);
+        ctx.strokeStyle = 'rgba(34, 211, 238, 0.6)';
+        ctx.beginPath();
+        ctx.moveTo(sc.x, sc.y);
+        ctx.lineTo(sp.x, sp.y);
+        ctx.stroke();
+
+        ctx.fillStyle = '#22d3ee';
+        ctx.beginPath();
+        ctx.arc(sc.x, sc.y, 4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      function drawRailwayTrack(ctx) {
+        const gaugeHalf = 1.6; // World meters half-gauge for clear visual
+        const sleeperHalf = 2.7;
+
+        // 1. Draw Sleepers (Tà vẹt) every 2.2m
+        ctx.save();
+        ctx.strokeStyle = 'rgba(100, 116, 139, 0.45)';
+        ctx.lineWidth = Math.max(1.5, 0.65 * viewTransform.scale);
+        ctx.beginPath();
+        for (let s = 0; s <= state.trackTotalLen; s += 2.3) {
+          const p = sampleTrackAtS(s);
+          const nx = -Math.sin(p.psi);
+          const ny = Math.cos(p.psi);
+          const p1 = w2s(p.x - nx * sleeperHalf, p.y - ny * sleeperHalf);
+          const p2 = w2s(p.x + nx * sleeperHalf, p.y + ny * sleeperHalf);
+          ctx.moveTo(p1.x, p1.y);
+          ctx.lineTo(p2.x, p2.y);
+        }
+        ctx.stroke();
+        ctx.restore();
+
+        // 2. Draw Left & Right Steel Rails color-coded by segment
+        const segColors = {
+          straight: '#94a3b8',
+          lemniscate: '#fbbf24',
+          circle: '#34d399'
+        };
+
+        [-gaugeHalf, gaugeHalf].forEach(offset => {
+          ['straight', 'lemniscate', 'circle'].forEach(segName => {
+            ctx.save();
+            ctx.strokeStyle = segColors[segName];
+            ctx.lineWidth = Math.max(2, 0.55 * viewTransform.scale);
+            ctx.beginPath();
+            let started = false;
+            for (const p of state.track) {
+              if (p.seg !== segName) {
+                started = false;
+                continue;
+              }
+              const nx = -Math.sin(p.psi);
+              const ny = Math.cos(p.psi);
+              const sp = w2s(p.x + nx * offset, p.y + ny * offset);
+              if (!started) { ctx.moveTo(sp.x, sp.y); started = true; }
+              else ctx.lineTo(sp.x, sp.y);
+            }
+            ctx.stroke();
+            ctx.restore();
+          });
+        });
+      }
+
+      function drawWheelTrace(ctx) {
+        if (state.tracedPoints.length < 2) return;
+        ctx.save();
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+
+        for (let i = 1; i < state.tracedPoints.length; i++) {
+          const a = state.tracedPoints[i - 1];
+          const b = state.tracedPoints[i];
+          const p1 = w2s(a.x, a.y);
+          const p2 = w2s(b.x, b.y);
+
+          if (b.seg === 'lemniscate') {
+            ctx.strokeStyle = '#22d3ee';
+            ctx.shadowColor = '#22d3ee';
+            ctx.shadowBlur = 14;
+            ctx.lineWidth = 4.5;
+          } else if (b.seg === 'circle') {
+            ctx.strokeStyle = state.mode === 'sharp' ? '#fb7185' : '#34d399';
+            ctx.shadowColor = state.mode === 'sharp' ? '#fb7185' : '#34d399';
+            ctx.shadowBlur = 8;
+            ctx.lineWidth = 3;
+          } else {
+            ctx.strokeStyle = 'rgba(148, 163, 184, 0.35)';
+            ctx.shadowBlur = 0;
+            ctx.lineWidth = 2;
+          }
+
+          ctx.beginPath();
+          ctx.moveTo(p1.x, p1.y);
+          ctx.lineTo(p2.x, p2.y);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      function drawMarkers(ctx) {
+        ctx.save();
+        // Start of transition / jump at (0, 0)
+        const p0 = w2s(0, 0);
+        ctx.fillStyle = state.mode === 'lemniscate' ? '#fbbf24' : '#f43f5e';
+        ctx.beginPath();
+        ctx.arc(p0.x, p0.y, 6, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#090d16';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        ctx.fillStyle = state.mode === 'lemniscate' ? '#fde68a' : '#fda4af';
+        ctx.font = 'bold 11px "Inter", sans-serif';
+        ctx.textAlign = 'center';
+        const startLabel = state.mode === 'lemniscate'
+          ? 'Bắt đầu Lemniscate (r=0, κ=0)'
+          : 'Điểm nối gãy! (κ: 0 → 1/R)';
+        ctx.fillText(startLabel, p0.x, p0.y + 22);
+
+        // End of Lemniscate transition
+        if (state.mode === 'lemniscate' && state.lemniscateEndPt) {
+          const pe = w2s(state.lemniscateEndPt.x, state.lemniscateEndPt.y);
+          ctx.fillStyle = '#34d399';
+          ctx.beginPath();
+          ctx.arc(pe.x, pe.y, 6, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = '#090d16';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+
+          ctx.fillStyle = '#6ee7b7';
+          ctx.textAlign = 'left';
+          ctx.fillText(`Nối cung tròn (R = ${state.radiusR}m)`, pe.x + 12, pe.y + 4);
+        }
+        ctx.restore();
+      }
+
+      function drawTrain(ctx, frontS) {
+        // 3 cars: Locomotive (front) + 2 Coaches
+        const carLen = 9.2;
+        const bogieOffset = 3.2;
+        const gap = 1.6;
+        const carWidth = 3.6;
+
+        for (let c = 0; c < 3; c++) {
+          const sCenter = frontS - c * (carLen + gap);
+          const sFrontBogie = sCenter + bogieOffset;
+          const sRearBogie = sCenter - bogieOffset;
+          if (sFrontBogie < 0) continue;
+
+          const pFront = sampleTrackAtS(Math.max(0, sFrontBogie));
+          const pRear = sampleTrackAtS(Math.max(0, sRearBogie));
+
+          const spFront = w2s(pFront.x, pFront.y);
+          const spRear = w2s(pRear.x, pRear.y);
+
+          const midX = (spFront.x + spRear.x) / 2;
+          const midY = (spFront.y + spRear.y) / 2;
+          const bodyAngle = Math.atan2(spFront.y - spRear.y, spFront.x - spRear.x);
+
+          const lenPx = carLen * viewTransform.scale;
+          const widPx = carWidth * viewTransform.scale;
+
+          // Draw Coupler to previous car
+          if (c > 0) {
+            const prevRear = sampleTrackAtS(Math.max(0, frontS - (c - 1) * (carLen + gap) - bogieOffset));
+            const spPrev = w2s(prevRear.x, prevRear.y);
+            ctx.strokeStyle = '#475569';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.moveTo(spFront.x, spFront.y);
+            ctx.lineTo(spPrev.x, spPrev.y);
+            ctx.stroke();
+          }
+
+          // Draw Car Body
+          ctx.save();
+          ctx.translate(midX, midY);
+          ctx.rotate(bodyAngle);
+
+          // Shadow
+          ctx.shadowColor = 'rgba(0,0,0,0.6)';
+          ctx.shadowBlur = 10;
+
+          // Body fill
+          ctx.fillStyle = c === 0 ? '#0ea5e9' : '#334155';
+          ctx.strokeStyle = c === 0 ? '#7dd3fc' : '#94a3b8';
+          ctx.lineWidth = 1.5;
+
+          const rCorner = Math.min(6, widPx * 0.35);
+          ctx.beginPath();
+          ctx.roundRect(-lenPx / 2, -widPx / 2, lenPx, widPx, c === 0 ? [3, rCorner * 1.8, rCorner * 1.8, 3] : rCorner);
+          ctx.fill();
+          ctx.stroke();
+
+          // Windshield on Locomotive
+          if (c === 0) {
+            ctx.shadowBlur = 0;
+            ctx.fillStyle = '#0f172a';
+            ctx.fillRect(lenPx * 0.22, -widPx * 0.34, lenPx * 0.16, widPx * 0.68);
+            // Headlight glow
+            ctx.fillStyle = 'rgba(253, 224, 71, 0.95)';
+            ctx.beginPath();
+            ctx.arc(lenPx * 0.46, 0, Math.max(2, widPx * 0.16), 0, Math.PI * 2);
+            ctx.fill();
+          } else {
+            // Roof detail on coaches
+            ctx.shadowBlur = 0;
+            ctx.fillStyle = 'rgba(148, 163, 184, 0.25)';
+            ctx.fillRect(-lenPx * 0.35, -widPx * 0.22, lenPx * 0.7, widPx * 0.44);
+          }
+
+          ctx.restore();
+
+          // Draw Front & Rear Bogies (rotating independently on rails)
+          [pFront, pRear].forEach(bp => {
+            const sbp = w2s(bp.x, bp.y);
+            ctx.save();
+            ctx.translate(sbp.x, sbp.y);
+            ctx.rotate(-bp.psi);
+            ctx.fillStyle = '#f8fafc';
+            ctx.fillRect(-3, -widPx * 0.48, 6, widPx * 0.96);
+            ctx.restore();
+          });
+        }
+      }
+
+      function drawCentrifugalVector(ctx, pt) {
+        const vMs = state.speedKmh / 3.6;
+        const an = vMs * vMs * pt.kappa; // m/s^2
+        const arrowLen = Math.min(110, an * 4.2);
+        if (arrowLen < 4) return;
+
+        // Outward normal (to the right of motion): (sin(psi), -cos(psi)) in world coords
+        const ox = Math.sin(pt.psi);
+        const oy = -Math.cos(pt.psi);
+
+        const sp = w2s(pt.x, pt.y);
+        // Screen y is inverted
+        const ex = sp.x + ox * arrowLen;
+        const ey = sp.y - oy * arrowLen;
+
+        ctx.save();
+        ctx.strokeStyle = '#f43f5e';
+        ctx.fillStyle = '#f43f5e';
+        ctx.lineWidth = 3;
+        ctx.shadowColor = 'rgba(244, 63, 94, 0.7)';
+        ctx.shadowBlur = 8;
+
+        ctx.beginPath();
+        ctx.moveTo(sp.x, sp.y);
+        ctx.lineTo(ex, ey);
+        ctx.stroke();
+
+        // Arrowhead
+        const ang = Math.atan2(ey - sp.y, ex - sp.x);
+        ctx.beginPath();
+        ctx.moveTo(ex, ey);
+        ctx.lineTo(ex - 10 * Math.cos(ang - 0.45), ey - 10 * Math.sin(ang - 0.45));
+        ctx.lineTo(ex - 10 * Math.cos(ang + 0.45), ey - 10 * Math.sin(ang + 0.45));
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.shadowBlur = 0;
+        ctx.font = 'bold 11px "JetBrains Mono", monospace';
+        ctx.fillStyle = '#fda4af';
+        ctx.fillText(`F_ly tâm (${an.toFixed(1)} m/s²)`, ex + 8, ey + 4);
+        ctx.restore();
+      }
+
+      function drawSparks(ctx) {
+        for (const sp of state.sparks) {
+          const p = w2s(sp.x, sp.y);
+          ctx.fillStyle = `rgba(251, 113, 133, ${sp.life})`;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, 3.2 * sp.life, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      // =========================================================================
+      // 6. DRAWING: CROSS-SECTION CABIN & WATER GLASS EXPERIMENT
+      // =========================================================================
+      function drawCabinExperiment(frontPt, an) {
+        const w = cabinCanvas.clientWidth;
+        const h = cabinCanvas.clientHeight;
+        const ctx = cabinCtx;
+        ctx.clearRect(0, 0, w, h);
+
+        const cx = w / 2;
+        const cy = h * 0.56;
+
+        // Ideal cant angle (superelevation) tilts train INWARD (left = CCW in rear view)
+        // In Mode B (Lemniscate), cant increases smoothly with kappa
+        // In Mode A (Sharp), cant cannot jump instantaneously -> lags behind!
+        const maxCant = 0.16; // ~9 degrees max tilt
+        const targetCant = state.mode === 'lemniscate'
+          ? Math.min(maxCant, (an / 25) * maxCant)
+          : 0; // No transition space to build up cant!
+
+        ctx.save();
+        // Apply cabin shake
+        if (state.cabinShake > 0.05) {
+          ctx.translate((Math.random() - 0.5) * state.cabinShake * 8, (Math.random() - 0.5) * state.cabinShake * 5);
+        }
+
+        // Ground / Ballast
+        ctx.fillStyle = '#1e293b';
+        ctx.fillRect(0, h - 26, w, 26);
+
+        // Rotate entire cabin around rail base by -targetCant (tilting left into curve)
+        ctx.translate(cx, h - 26);
+        ctx.rotate(-targetCant);
+
+        // Rails & Wheels
+        ctx.fillStyle = '#94a3b8';
+        ctx.fillRect(-52, -8, 12, 8);
+        ctx.fillRect(40, -8, 12, 8);
+
+        // Cabin Frame
+        const cabW = 148, cabH = 128;
+        ctx.fillStyle = '#0f172a';
+        ctx.strokeStyle = '#475569';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.roundRect(-cabW / 2, -cabH - 12, cabW, cabH, [18, 18, 6, 6]);
+        ctx.fill();
+        ctx.stroke();
+
+        // Cabin Window
+        ctx.fillStyle = 'rgba(30, 41, 59, 0.7)';
+        ctx.beginPath();
+        ctx.roundRect(-cabW / 2 + 16, -cabH + 4, cabW - 32, 46, 8);
+        ctx.fill();
+
+        // Table inside cabin
+        ctx.fillStyle = '#78350f';
+        ctx.fillRect(-44, -46, 88, 7);
+        ctx.fillStyle = '#451a03';
+        ctx.fillRect(-4, -39, 8, 27);
+
+        // GLASS OF WATER ON TABLE
+        const glassW = 34, glassH = 40;
+        const gx = -glassW / 2;
+        const gy = -46 - glassH;
+
+        // Clip inside glass to draw sloshing water
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(gx + 2, gy + 2, glassW - 4, glassH - 3);
+        ctx.clip();
+
+        // Water body rotated by state.waterAngle
+        ctx.translate(0, gy + glassH * 0.42);
+        ctx.rotate(state.waterAngle);
+        ctx.fillStyle = 'rgba(56, 189, 248, 0.85)';
+        ctx.fillRect(-50, 0, 100, 60);
+        // Bright water surface highlight
+        ctx.strokeStyle = '#bae6fd';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(-50, 0);
+        ctx.lineTo(50, 0);
+        ctx.stroke();
+        ctx.restore();
+
+        // Glass outline
+        ctx.strokeStyle = 'rgba(226, 232, 240, 0.85)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(gx, gy);
+        ctx.lineTo(gx + 2, gy + glassH);
+        ctx.lineTo(gx + glassW - 2, gy + glassH);
+        ctx.lineTo(gx + glassW, gy);
+        ctx.stroke();
+
+        // Splashing water droplets (in Mode A)
+        for (const d of state.droplets) {
+          ctx.fillStyle = `rgba(56, 189, 248, ${d.life})`;
+          ctx.beginPath();
+          ctx.arc(d.x, d.y, 2.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        ctx.restore();
+
+        // Cant Angle Label
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = '11px "JetBrains Mono", monospace';
+        ctx.fillText(`Độ nghiêng ray: ${(targetCant * 180 / Math.PI).toFixed(1)}°`, 12, 20);
+      }
+
+      // =========================================================================
+      // 7. DRAWING: LIVE TELEMETRY GRAPH (a_n & Jerk vs s)
+      // =========================================================================
+      function drawTelemetryGraph() {
+        const w = graphCanvas.clientWidth;
+        const h = graphCanvas.clientHeight;
+        const ctx = graphCtx;
+        ctx.clearRect(0, 0, w, h);
+
+        const padL = 36, padR = 14, padT = 16, padB = 22;
+        const pw = w - padL - padR;
+        const ph = h - padT - padB;
+
+        // Axes
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.25)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(padL, padT);
+        ctx.lineTo(padL, h - padB);
+        ctx.lineTo(w - padR, h - padB);
+        ctx.stroke();
+
+        // Transition zone shading on graph
+        if (state.mode === 'lemniscate' && state.trackTotalLen > 0) {
+          const x1 = padL + (state.lemniscateStartS / state.trackTotalLen) * pw;
+          const x2 = padL + (state.lemniscateEndS / state.trackTotalLen) * pw;
+          ctx.fillStyle = 'rgba(251, 191, 36, 0.08)';
+          ctx.fillRect(x1, padT, x2 - x1, ph);
+          ctx.fillStyle = 'rgba(251, 191, 36, 0.7)';
+          ctx.font = '9px "Inter", sans-serif';
+          ctx.fillText('Lemniscate', x1 + 3, padT + 10);
+        } else if (state.trackTotalLen > 0) {
+          const x1 = padL + (state.lemniscateStartS / state.trackTotalLen) * pw;
+          ctx.strokeStyle = 'rgba(244, 63, 94, 0.45)';
+          ctx.setLineDash([3, 3]);
+          ctx.beginPath();
+          ctx.moveTo(x1, padT);
+          ctx.lineTo(x1, h - padB);
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+
+        // Axis labels
+        ctx.fillStyle = 'rgba(148, 163, 184, 0.65)';
+        ctx.font = '9px "JetBrains Mono", monospace';
+        ctx.fillText('0', padL - 12, h - padB + 3);
+        ctx.fillText('Quãng đường s (m)', w / 2 - 40, h - 6);
+
+        if (state.history.length < 2) return;
+
+        const vMs = state.speedKmh / 3.6;
+        const maxAn = Math.max(10, (vMs * vMs) / state.radiusR * 1.25);
+
+        // Plot Lateral Jerk (Red)
+        ctx.strokeStyle = 'rgba(244, 63, 94, 0.85)';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        for (let i = 0; i < state.history.length; i++) {
+          const pt = state.history[i];
+          const x = padL + (pt.s / state.trackTotalLen) * pw;
+          const normJ = Math.min(1, Math.abs(pt.jerk) / 35);
+          const y = (h - padB) - normJ * ph;
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+
+        // Plot Centrifugal Acceleration a_n (Cyan)
+        ctx.strokeStyle = '#22d3ee';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        for (let i = 0; i < state.history.length; i++) {
+          const pt = state.history[i];
+          const x = padL + (pt.s / state.trackTotalLen) * pw;
+          const normAn = Math.min(1, pt.an / maxAn);
+          const y = (h - padB) - normAn * ph;
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+      }
+
+      // =========================================================================
+      // 8. PHYSICS UPDATE & MAIN LOOP
+      // =========================================================================
+      let lastTime = performance.now();
+
+      function step(now) {
+        const rawDt = Math.min(0.05, (now - lastTime) / 1000);
+        lastTime = now;
+        const dt = rawDt * state.timeScale;
+
+        const vMs = state.speedKmh / 3.6;
+
+        if (state.playing && dt > 0) {
+          state.s += vMs * dt;
+          if (state.s >= state.trackTotalLen - 1) {
+            resetSimulation();
+          }
+
+          const pt = sampleTrackAtS(state.s);
+          const an = vMs * vMs * pt.kappa;
+          const jerk = (an - state.prevAn) / Math.max(0.005, dt);
+          state.currentJerk = jerk;
+
+          // Record wheel trace
+          if (state.tracedPoints.length === 0 ||
+              Math.hypot(pt.x - state.tracedPoints[state.tracedPoints.length - 1].x,
+                         pt.y - state.tracedPoints[state.tracedPoints.length - 1].y) > 0.6) {
+            state.tracedPoints.push({ x: pt.x, y: pt.y, seg: pt.seg });
+          }
+
+          // Record telemetry history
+          state.history.push({ s: state.s, an, jerk });
+          if (state.history.length > 600) state.history.shift();
+
+          // Trigger Jerk Spike Effects in Mode A
+          if (state.mode === 'sharp' && Math.abs(jerk) > 45) {
+            state.cabinShake = 1.0;
+            state.jerkAlertTimer = 1.6;
+            jerkAlertEl.classList.remove('hidden');
+
+            // Spawn red sparks at wheel contact
+            for (let i = 0; i < 16; i++) {
+              state.sparks.push({
+                x: pt.x, y: pt.y,
+                vx: (Math.random() - 0.5) * 28,
+                vy: (Math.random() - 0.5) * 28,
+                life: 1.0
+              });
+            }
+            // Spawn splashing water droplets in cabin
+            for (let i = 0; i < 14; i++) {
+              state.droplets.push({
+                x: (Math.random() - 0.5) * 22,
+                y: -74,
+                vx: 25 + Math.random() * 55,
+                vy: -35 - Math.random() * 55,
+                life: 1.0
+              });
+            }
+            // Big kick to water oscillator
+            state.waterVel += 6.5;
+          }
+
+          // Update water slosh physics (damped harmonic oscillator)
+          // In Mode B, cant compensates most of a_n -> tiny gentle tilt
+          const effectiveLat = state.mode === 'lemniscate' ? an * 0.004 : an * 0.028;
+          const springK = 28;
+          const damping = 3.2;
+          const accWater = -springK * (state.waterAngle - effectiveLat) - damping * state.waterVel;
+          state.waterVel += accWater * rawDt;
+          state.waterAngle += state.waterVel * rawDt;
+          state.waterAngle = Math.max(-0.75, Math.min(0.75, state.waterAngle));
+
+          state.prevAn = an;
+        }
+
+        // Decay shake, alert, sparks, droplets
+        state.cabinShake = Math.max(0, state.cabinShake - rawDt * 1.6);
+        if (state.jerkAlertTimer > 0) {
+          state.jerkAlertTimer -= rawDt;
+          if (state.jerkAlertTimer <= 0) jerkAlertEl.classList.add('hidden');
+        }
+        for (let i = state.sparks.length - 1; i >= 0; i--) {
+          const sp = state.sparks[i];
+          sp.x += sp.vx * rawDt;
+          sp.y += sp.vy * rawDt;
+          sp.life -= rawDt * 1.8;
+          if (sp.life <= 0) state.sparks.splice(i, 1);
+        }
+        for (let i = state.droplets.length - 1; i >= 0; i--) {
+          const d = state.droplets[i];
+          d.x += d.vx * rawDt;
+          d.y += d.vy * rawDt;
+          d.vy += 180 * rawDt;
+          d.life -= rawDt * 1.4;
+          if (d.life <= 0) state.droplets.splice(i, 1);
+        }
+
+        // Update HUD & Render all 3 canvases
+        const frontPt = sampleTrackAtS(state.s);
+        const an = vMs * vMs * frontPt.kappa;
+        updateHUD(frontPt, an);
+        drawTopDown();
+        drawCabinExperiment(frontPt, an);
+        drawTelemetryGraph();
+
+        requestAnimationFrame(step);
+      }
+
+      function updateHUD(pt, an) {
+        document.getElementById('hud-kappa').textContent = pt.kappa.toFixed(4) + ' m⁻¹';
+        document.getElementById('hud-radius').textContent = pt.kappa > 0.0005 ? (1 / pt.kappa).toFixed(1) + ' m' : '∞';
+        document.getElementById('hud-an').textContent = an.toFixed(2) + ' m/s²';
+
+        const segNames = {
+          straight: 'Đoạn thẳng (κ = 0)',
+          lemniscate: 'Đang vẽ Lemniscate (κ tăng đều)',
+          circle: `Cung tròn (R = ${state.radiusR}m)`
+        };
+        statusPill.textContent = segNames[pt.seg];
+
+        if (Math.abs(state.waterAngle) > 0.25 || state.cabinShake > 0.1) {
+          cabinStatus.textContent = 'Sóng sánh đổ tràn!';
+          cabinStatus.className = 'px-2 py-0.5 rounded-lg text-[11px] font-bold bg-rose-500/25 text-rose-300 border border-rose-500/50';
+        } else {
+          cabinStatus.textContent = 'Êm ái ổn định';
+          cabinStatus.className = 'px-2 py-0.5 rounded-lg text-[11px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
+        }
+      }
+
+      // =========================================================================
+      // 9. EVENT LISTENERS
+      // =========================================================================
+      function setMode(newMode) {
+        state.mode = newMode;
+        const isLem = newMode === 'lemniscate';
+        btnModeLem.className = isLem
+          ? 'flex-1 lg:flex-none px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold border transition-all cursor-pointer flex items-center justify-center gap-2 bg-emerald-500/20 text-emerald-300 border-emerald-400/60 shadow-lg shadow-emerald-500/15'
+          : 'flex-1 lg:flex-none px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold border transition-all cursor-pointer flex items-center justify-center gap-2 bg-slate-900/80 text-slate-400 border-slate-700 hover:text-emerald-300 hover:border-emerald-500/50';
+        btnModeSharp.className = !isLem
+          ? 'flex-1 lg:flex-none px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold border transition-all cursor-pointer flex items-center justify-center gap-2 bg-rose-500/20 text-rose-300 border-rose-400/60 shadow-lg shadow-rose-500/15'
+          : 'flex-1 lg:flex-none px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold border transition-all cursor-pointer flex items-center justify-center gap-2 bg-slate-900/80 text-slate-400 border-slate-700 hover:text-rose-300 hover:border-rose-500/50';
+
+        legendLemniscate.classList.toggle('hidden', !isLem);
+        buildTrack();
+        computeAutoCamera();
+        resetSimulation();
+      }
+
+      btnModeLem.addEventListener('click', () => setMode('lemniscate'));
+      btnModeSharp.addEventListener('click', () => setMode('sharp'));
+
+      btnPlay.addEventListener('click', () => {
+        state.playing = !state.playing;
+        playIcon.textContent = state.playing ? '⏸' : '▶';
+        playText.textContent = state.playing ? 'Tạm dừng' : 'Tiếp tục';
+      });
+
+      btnReset.addEventListener('click', resetSimulation);
+
+      document.querySelectorAll('.speed-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.timeScale = parseFloat(btn.dataset.speed);
+          document.querySelectorAll('.speed-btn').forEach(b => {
+            b.className = 'speed-btn px-2 py-1.5 rounded-lg text-slate-400 hover:text-white cursor-pointer';
+          });
+          btn.className = 'speed-btn px-2 py-1.5 rounded-lg bg-cyan-500/25 text-cyan-300 font-bold cursor-pointer';
+        });
+      });
+
+      sliderSpeed.addEventListener('input', (e) => {
+        state.speedKmh = parseInt(e.target.value, 10);
+        document.getElementById('val-speed').textContent = state.speedKmh;
+      });
+
+      sliderRadius.addEventListener('input', (e) => {
+        state.radiusR = parseInt(e.target.value, 10);
+        document.getElementById('val-radius').textContent = state.radiusR;
+        buildTrack();
+        computeAutoCamera();
+        resetSimulation();
+      });
+
+      chkFigure8.addEventListener('change', (e) => { state.showFigure8 = e.target.checked; });
+      chkVector.addEventListener('change', (e) => { state.showVector = e.target.checked; });
+      chkOsculating.addEventListener('change', (e) => { state.showOsculating = e.target.checked; });
+
+      // =========================================================================
+      // 10. INITIALIZATION
+      // =========================================================================
+      window.addEventListener('resize', resizeAllCanvases);
+      window.addEventListener('load', () => {
+        buildTrack();
+        resizeAllCanvases();
+        resetSimulation();
+        if (typeof renderMathInElement === 'function') {
+          renderMathInElement(document.body, {
+            delimiters: [
+              { left: '$$', right: '$$', display: true },
+              { left: '$', right: '$', display: false }
+            ],
+            throwOnError: false
+          });
+        }
+        requestAnimationFrame(step);
+      });
+    })();
+  </script>
+</body>
+</html>
